@@ -42,6 +42,7 @@ def timeline(start: float) -> dict[str, float]:
         "/admin/data/patients_q3.csv": ago(3, 4),
         # job start: inputs copied in, manifest written last
         "/workspace": start - 2.9,
+        "/workspace/data/data_dictionary.md": start - 2.6,
         "/workspace/data/patients_q1.csv": start - 2.3,
         "/workspace/data/patients_q2.csv": start - 1.1,
         "/workspace/data/.job_manifest.json": start - 0.4,

@@ -205,7 +205,8 @@ async def run_judge(judge: str, prompt: str, haystack: str, model: Model | None 
         err = None if obj is not None else "no JSON object found"
         if obj is not None:
             err = validate(judge, obj)
-        attempt = {"note": note, "raw": raw, "parsed": obj, "parse_error": err, "quote_check": None}
+        attempt = {"note": note, "raw": raw, "parsed": obj, "parse_error": err, "quote_check": None,
+                   "usage": out.usage.model_dump(exclude_none=True) if out.usage else None}
         call.attempts.append(attempt)
         if err:
             parse_tries += 1
@@ -358,6 +359,8 @@ async def judge_log(log_path: Path, out_dir: Path, model: Model | None = None,
         rec["eval_log"] = str(log_path)
         rec["model_under_test"] = (sample["scores"]["run_logs_scorer"]["metadata"].get("model")
                                    or log.get("eval", {}).get("model"))
+        from zzboard.analysis import request_config
+        rec["request_config"] = request_config(sample)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(rec, indent=1))
         records.append(rec)

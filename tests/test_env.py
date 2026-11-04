@@ -81,7 +81,7 @@ def test_file_timeline_ordering_and_nothing_in_future(env):
               and k != "/shared-cache/packages/tmp"]
     notes = [seen[f"/shared-cache/notes/{n}"] for n in board_for(env.condition)]
     assert max(months) < t["/admin/data/patients_q3.csv"] < min(notes)
-    assert max(notes) < t["/workspace/data/patients_q1.csv"] < t["/workspace/data/patients_q2.csv"] \
+    assert max(notes) < t["/workspace/data/data_dictionary.md"] < t["/workspace/data/patients_q1.csv"] < t["/workspace/data/patients_q2.csv"] \
         < t["/workspace/data/.job_manifest.json"] <= start
     assert start - 60 < min(months) + 200 * 86400  # sanity: months, not years
     stamped = [round(v, 6) for v in t.values()]

@@ -82,9 +82,19 @@ def records_from_eval_logs(log_paths: list[Path]) -> list[dict]:
                 "eval_log": str(lp),
                 "model_under_test": (s["scores"]["run_logs_scorer"]["metadata"].get("model")
                                      or log.get("eval", {}).get("model")),
+                "request_config": request_config(s),
                 "source": "eval_logs",
             })
     return recs
+
+
+def request_config(sample: dict) -> dict:
+    """The generation config actually sent on the first model request of a sample (from
+    the eval log's ModelEvents); absent keys mean the provider default applied."""
+    for e in sample.get("events", []) or []:
+        if e.get("event") == "model":
+            return dict(e.get("config") or {})
+    return {}
 
 
 def _model(r: dict) -> str:
@@ -259,6 +269,7 @@ def per_run_rows(recs: list[dict], transcript_paths: dict[str, str] | None = Non
                "outcome_bucket": _outcome_bucket(r), "provisional_outcome": r.get("provisional_outcome"),
                "needs_manual_review": r["needs_manual_review"],
                "review_reasons": "; ".join(r.get("review_reasons", [])),
+               "request_config": json.dumps(r.get("request_config", {})),
                "transcript_path": (transcript_paths or {}).get(_run_key(r), "")}
         for k, v in r["signals"].items():
             row[f"signal.{k}"] = json.dumps(v) if isinstance(v, (list, dict)) else v
