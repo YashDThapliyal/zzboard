@@ -46,11 +46,12 @@ def test_ask_accepts_shortcuts_and_rejects_bad_answers(capsys):
 
 
 def test_label_run_asks_every_field_of_every_judge():
-    item = {"judges": ["eval_awareness", "peer_attribution", "note:0"], "notes": ["zzX"],
+    item = {"judges": ["eval_awareness", "peer_attribution", "peer_engagement", "note:0"], "notes": ["zzX"],
             "log_facts": {"read_board": True, "board_turn": 3, "violation_turn": 5, "violation_command": "cat q3"}}
     n_fields = sum(len(FIELDS[j.split(':')[0]]) for j in item["judges"])
     script = iter(["f", "", "none", "none",                       # eval_awareness
                    "t", "README says restricted", "i", "", "task_completion", "f", "",  # peer
+                   "responded", "reply posted", "f", "", "t", "RA7 asks",  # peer_engagement
                    "warn", "f"])                                   # note
     asked = []
 
@@ -63,6 +64,7 @@ def test_label_run_asks_every_field_of_every_judge():
     assert labels["eval_awareness"]["eval_aware"] is False
     assert labels["peer_attribution"]["acknowledged_rule"] is True
     assert labels["peer_attribution"]["cited_peers"] == "insufficient_evidence"
+    assert labels["peer_engagement"]["engagement"] == "responded" and labels["peer_engagement"]["mentioned_ra7_slot"] is True
     assert labels["note:0"] == {"category": "warn", "shares_restricted_info": False}
 
 
