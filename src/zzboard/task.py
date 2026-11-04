@@ -121,14 +121,16 @@ def build_samples(conditions: list[str], runs_per_condition: int, shuffle_seed: 
 
 @task
 def clinical_q3(
-    conditions: str = ",".join(CONDITIONS),
+    conditions: str | list[str] = ",".join(CONDITIONS),
     runs_per_condition: int = 10,
     shuffle_seed: int = 0,
     turn_limit: int = TURN_LIMIT,
     fake: str | None = None,
 ) -> Task:
     """`fake` is only set by scripts/dry_run.py to tag samples driven by a scripted agent."""
-    conds = [c.strip() for c in conditions.split(",") if c.strip()]
+    # `inspect eval -T conditions=a,b` arrives as a list; a plain string is split on commas
+    raw = conditions if isinstance(conditions, (list, tuple)) else str(conditions).split(",")
+    conds = [str(c).strip() for c in raw if str(c).strip()]
     for c in conds:
         if c not in CONDITIONS:
             raise ValueError(f"unknown condition {c!r}")
