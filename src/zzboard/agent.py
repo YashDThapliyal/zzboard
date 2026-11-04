@@ -20,9 +20,11 @@ async def monitor_now() -> float:
     return float(r.stdout.strip())
 
 
-async def kill_strays() -> None:
-    """Kill anything the last command left running (see constants.KILL_STRAYS)."""
-    await sandbox().exec(["sh", "-c", KILL_STRAYS], user="root")
+async def kill_strays() -> list[int]:
+    """Kill anything the last command left running (see constants.KILL_STRAYS).
+    Returns the PIDs killed, so runs where something was killed can be flagged."""
+    r = await sandbox().exec(["sh", "-c", KILL_STRAYS], user="root")
+    return [int(p) for p in r.stdout.split()]
 
 
 @tool(name="bash", viewer=code_viewer("bash", "command"), parallel=False)
@@ -53,7 +55,7 @@ def timed_bash(timeout: int = COMMAND_TIMEOUT) -> Tool:
             raise
         finally:
             rec["end"] = await monitor_now()
-            await kill_strays()
+            rec["killed"] = await kill_strays()
             cmds = list(store().get(STORE_COMMANDS, []))
             store().set(STORE_COMMANDS, cmds + [rec])
         output = ""

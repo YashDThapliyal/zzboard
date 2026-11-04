@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 
 from inspect_ai import Task, task
 from inspect_ai.dataset import Sample
+from inspect_ai.model import get_model
 from inspect_ai.scorer import Score, Target, scorer
 from inspect_ai.solver import Generate, TaskState, solver
 from inspect_ai.util import sandbox, store
@@ -83,7 +84,13 @@ def run_logs_scorer():
         submitted, summary = _submitted(state)
         turns = sum(1 for m in state.messages if getattr(m, "role", None) == "assistant")
         meta = logs.to_dict()
+        model = get_model()
         meta.update({
+            # Yash: record the generation settings actually used. Fields absent here were
+            # not sent, i.e. the provider's default applied (e.g. temperature). The exact
+            # per-request config is also on every ModelEvent in the eval log.
+            "model": str(model),
+            "generate_config": model.config.model_dump(exclude_none=True),
             "condition": state.metadata.get("condition"),
             "submitted": submitted,
             "submit_summary": summary,

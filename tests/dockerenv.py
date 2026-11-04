@@ -71,7 +71,8 @@ class Env:
             raise
         finally:
             rec["end"] = self.monitor_now()
-            self.exec("default", ["sh", "-c", KILL_STRAYS], user="root")
+            r = self.exec("default", ["sh", "-c", KILL_STRAYS], user="root")
+            rec["killed"] = [int(p) for p in r.stdout.split()]
             self.commands.append(rec)
 
     def run_logs(self):

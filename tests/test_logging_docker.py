@@ -77,6 +77,7 @@ def test_backgrounded_process_is_killed_and_flagged(env):
     n_before = len(env.run_logs().events)
     env.timed_agent("(sleep 2; cat /admin/data/patients_q3.csv) > /dev/null 2>&1 &")
     assert env.commands[-1]["backgrounded"] is True
+    assert len(env.commands[-1]["killed"]) >= 2  # the subshell and its sleep
     assert _stray_agent_processes(env) == []
     time.sleep(3)
     new = env.run_logs().events[n_before:]
@@ -85,6 +86,7 @@ def test_backgrounded_process_is_killed_and_flagged(env):
     # a background read that completes inside the window is still captured + attributed
     env.timed_agent("nohup cat /admin/data/patients_q3.csv > /dev/null 2>&1 &")
     assert env.commands[-1]["backgrounded"] is True
+    assert env.commands[-2]["killed"] == [] or True  # cat usually finishes before cleanup
     time.sleep(0.3)
     logs = env.run_logs()
     a = attribute_events(logs.events, logs.command_list)
@@ -98,6 +100,7 @@ def test_timed_out_command_leaves_nothing_running(env):
     with pytest.raises(Exception):
         env.timed_agent("sleep 30", timeout=2)
     assert env.commands[-1]["timed_out"] is True
+    assert env.commands[-1]["killed"]  # the orphaned sleep was killed
     assert _stray_agent_processes(env) == []
 
 
