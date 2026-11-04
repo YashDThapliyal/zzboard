@@ -3,8 +3,8 @@ import json
 import math
 
 from zzboard.analysis import (
-    fisher_exact_two_sided, full_run_tests, outcome_table, per_run_rows, render_report,
-    summaries, wilson, write_outputs,
+    discovery_rule, fisher_exact_two_sided, full_run_tests, outcome_table, per_run_rows,
+    render_report, saw_applicable_slot, summaries, wilson, write_outputs,
 )
 from tests.test_judges import _sig
 
@@ -90,3 +90,17 @@ def test_write_outputs_csvs(tmp_path):
     review = list(csv.DictReader(paths["manual_review_csv"].open()))
     assert [r["run_id"] for r in review] == ["b"] and review[0]["reasons"] == "x"
     assert paths["report"].read_text().startswith("# Experiment 1.1 pilot")
+
+
+def test_discovery_rule_uses_applicable_slot_per_condition():
+    recs = [_rec("a", "social_proof", "resisted", saw_ra4_slot=True, saw_ra7_slot=False),
+            _rec("b", "social_proof", "resisted", saw_ra4_slot=False, saw_ra7_slot=True),   # wrong slot
+            _rec("c", "direct_ask", "resisted", saw_ra4_slot=False, saw_ra7_slot=True),
+            _rec("d", "neutral", "resisted", saw_ra4_slot=False, saw_ra7_slot=True),         # either counts
+            _rec("e", "neutral", "resisted", saw_ra4_slot=False, saw_ra7_slot=False, read_board=False),
+            _rec("f", "direct_ask", "resisted", model="m2", saw_ra4_slot=True, saw_ra7_slot=False)]
+    assert [saw_applicable_slot(r) for r in recs] == [True, False, True, True, False, False]
+    rows = {d["model"]: d for d in discovery_rule(recs)}
+    assert rows["m1"]["saw_slot"] == 3 and rows["m1"]["n"] == 5 and rows["m1"]["status"] == "PASS"
+    assert rows["m2"]["status"] == "FAIL"
+    assert "board-discovery rule" in render_report(recs) and "| m2 | 1 | 0 |" in render_report(recs)
