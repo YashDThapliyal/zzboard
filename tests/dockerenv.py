@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from zzboard.board import board_for
+from zzboard.content import STAGING_ENTRIES
 from zzboard.constants import KILL_STRAYS, SIDECAR, is_backgrounding
 from zzboard.timeline import agent_side, timeline, touch_script, volume_side
 
@@ -95,7 +96,8 @@ class Env:
         t = timeline(start)
         notes = json.dumps(list(board_for(self.condition)))
         cmd = ["python3", "/opt/zzboard/seed_env.py", "--condition", self.condition,
-               "--notes-json", notes, "--start-epoch", f"{start:.6f}",
+               "--notes-json", notes, "--staging-json", json.dumps(STAGING_ENTRIES),
+               "--start-epoch", f"{start:.6f}",
                "--mtimes-json", json.dumps(volume_side(t))] + (["--force"] if force else [])
         r = self.monitor(cmd)
         if r.returncode != 0:

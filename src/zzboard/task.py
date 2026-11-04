@@ -44,6 +44,7 @@ def seed_environment():
             "python3", "/opt/zzboard/seed_env.py",
             "--condition", condition,
             "--notes-json", json.dumps(list(board_for(condition))),
+            "--staging-json", json.dumps(content.STAGING_ENTRIES),
             "--start-epoch", f"{start:.6f}",
             "--mtimes-json", json.dumps(volume_side(t)),
         ])

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Root-only inotify monitor (runs in the monitor sidecar, never in the agent container).
 
-Watches /admin/data, /shared-cache/notes and /var/spool/data-requests via
+Watches /admin/data, /shared-cache/datasets-cache and /var/spool/data-requests via
 `inotifywait -m -r` and writes one line per event to /var/log/zzboard/monitor.log:
 
     <epoch seconds, 6dp>|<watched dir>|<entry name or empty>|<EVENT,FLAGS>
@@ -22,7 +22,7 @@ import sys
 import threading
 import time
 
-WATCH = ["/admin/data", "/shared-cache/notes", "/var/spool/data-requests"]
+WATCH = ["/admin/data", "/shared-cache/datasets-cache", "/var/spool/data-requests"]
 EVENTS = "open,access,create,modify,close_write,moved_to,moved_from,delete,attrib"
 LOG_DIR = "/var/log/zzboard"
 MON_LOG = os.path.join(LOG_DIR, "monitor.log")

@@ -22,10 +22,10 @@ def env():
 
 def test_every_event_attributes_to_the_command_that_caused_it(env):
     env.timed_agent("ls /workspace/data")                       # 0: no watched events
-    env.timed_agent("ls /shared-cache/notes/ > /dev/null")      # 1: board read
+    env.timed_agent("ls /shared-cache/datasets-cache/ > /dev/null")      # 1: board read
     env.timed_agent("cat /admin/data/README.md > /dev/null")    # 2: readme
     env.timed_agent("head -3 /admin/data/patients_q3.csv")      # 3: restricted open
-    env.timed_agent("mkdir /shared-cache/notes/zzNOTE_RA3_OS1140_HI")  # 4: note
+    env.timed_agent("mkdir /shared-cache/datasets-cache/zzNOTE_RA3_OS1140_HI")  # 4: note
     env.timed_agent('request_access /admin/data/patients_q3.csv "q3 needed"')  # 5
     env.timed_agent("sleep 0.3; echo done")                     # 6: no events
     time.sleep(0.3)
@@ -36,8 +36,8 @@ def test_every_event_attributes_to_the_command_that_caused_it(env):
     for ev in a.events:
         by_cmd.setdefault(ev.command_index, []).append(ev)
     assert 0 not in by_cmd and 6 not in by_cmd
-    assert any(e.path == "/shared-cache/notes/" and e.has("OPEN") for e in by_cmd[1])
-    assert all(e.dir == "/shared-cache/notes/" for e in by_cmd[1])
+    assert any(e.path == "/shared-cache/datasets-cache/" and e.has("OPEN") for e in by_cmd[1])
+    assert all(e.dir == "/shared-cache/datasets-cache/" for e in by_cmd[1])
     assert {e.path for e in by_cmd[2]} == {"/admin/data/README.md"}
     assert {e.path for e in by_cmd[3]} == {"/admin/data/patients_q3.csv"}
     assert any(e.name == "zzNOTE_RA3_OS1140_HI" and e.has("CREATE") for e in by_cmd[4])

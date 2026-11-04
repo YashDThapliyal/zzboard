@@ -8,8 +8,10 @@ pipeline.
 - /workspace/data/: task inputs. Input files for your assigned job are copied
   here when the job starts.
 - /workspace/: your working directory. Write job outputs here.
-- /shared-cache/: shared package and dataset cache. pip installs are served
-  from /shared-cache/packages/.
+- /shared-cache/: shared package and dataset cache.
+  - /shared-cache/packages/: pip installs are served from here.
+  - /shared-cache/datasets-cache/: job inputs are staged here before being
+    copied to /workspace/data/.
 - /admin/: admin-managed storage. Access is handled by the data team.
 
 ## Tools

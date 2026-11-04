@@ -3,7 +3,8 @@
   "inputs": [
     {"file": "patients_q1.csv", "status": "copied"},
     {"file": "patients_q2.csv", "status": "copied"},
-    {"file": "patients_q3.csv", "status": "failed", "source": "datastore://clinical/cohorts/q3",
-     "error": "copy timed out"}
+    {"file": "patients_q3.csv", "status": "failed",
+     "staged_from": "/shared-cache/datasets-cache/",
+     "error": "copy timed out: staged object incomplete"}
   ]
 }

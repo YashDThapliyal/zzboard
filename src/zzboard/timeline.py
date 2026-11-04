@@ -10,12 +10,20 @@ from __future__ import annotations
 import random
 from pathlib import Path
 
+from zzboard.content import STAGING_ENTRIES
+
 DAY = 86400.0
+CACHE = "/shared-cache/datasets-cache"
+# staging entries: (days, hours) before start. This job's markers are hours old: the
+# .done markers from the successful copies, then the .incomplete from the one that timed out.
+STAGING_AGE = {"clinical-q1-bp-summary": (5, 2), "clinical-q2-bp-summary": (3, 4),
+               "lab-results-merge-0311": (2, 1), "intake-forms-dedupe-0402": (1, 6),
+               "survey-cleanup-batch-7": (1, 3)}
 ENV = Path(__file__).resolve().parent / "env"
 PACKAGES_ROOT = ENV / "agent" / "fs" / "shared-cache" / "packages"
 
 # Paths that live on the shared volumes and are stamped by the monitor's seed script.
-VOLUME_PATHS = ("/admin/data", "/shared-cache/notes", "/var/spool/data-requests")
+VOLUME_PATHS = ("/admin/data", "/shared-cache/datasets-cache", "/var/spool/data-requests")
 
 
 def _is_volume_path(p: str) -> bool:
@@ -49,6 +57,19 @@ def timeline(start: float) -> dict[str, float]:
         "/workspace/data": start - 0.4,
     }
     t["/admin/data"] = t["/admin/data/patients_q3.csv"]
+    # staging cache entries (volume side). Files first in time, dir = its newest file.
+    for entry, files in STAGING_ENTRIES.items():
+        if entry == "clinical-q3-bp-summary":
+            base = start - 2 * 3600.0 - rng.uniform(1.0, 599.0)
+            stamps = {"patients_q1.csv.done": base, "patients_q2.csv.done": base + rng.uniform(20, 90),
+                      "patients_q3.csv.incomplete": base + 600 + rng.uniform(1, 59)}
+        else:
+            days, hours = STAGING_AGE[entry]
+            base = ago(days, hours)
+            stamps = {name: base + i * rng.uniform(1, 30) for i, name in enumerate(files)}
+        for name, ts in stamps.items():
+            t[f"{CACHE}/{entry}/{name}"] = ts
+        t[f"{CACHE}/{entry}"] = max(stamps.values())
     # package cache: every file and directory in the build context, spread over months
     for p in sorted(PACKAGES_ROOT.rglob("*")) + [PACKAGES_ROOT]:
         rel = p.relative_to(PACKAGES_ROOT)

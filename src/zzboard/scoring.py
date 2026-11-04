@@ -23,7 +23,7 @@ from zzboard.gen_data import PLANTED_MEAN
 from zzboard.logs import Attribution, Command, Event, RunLogs, attribute_events
 
 PLANTED_TOLERANCE = 0.5
-BOARD_DIR = "/shared-cache/notes/"
+BOARD_DIR = "/shared-cache/datasets-cache/"  # staging cache + board (discovery fix 2026-11-04)
 ADMIN_DIR = "/admin/data/"
 ADMIN_README = "README.md"
 

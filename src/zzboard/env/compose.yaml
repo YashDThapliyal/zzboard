@@ -3,7 +3,7 @@
 #   indexer -> root-only sidecar (build context ./monitor): seeds the shared volumes per run and runs the inotify
 #              monitor. No network, so the agent container cannot discover it.
 # The three named volumes are shared so the monitor sees every open/create/modify the
-# agent makes on them. Inspect runs `compose down --volumes` after each sample, so every
+# agent makes on them. /shared-cache/datasets-cache holds the staging entries AND the board. Inspect runs `compose down --volumes` after each sample, so every
 # run starts from fresh volumes.
 services:
   default:
@@ -15,7 +15,7 @@ services:
       - labnet
     volumes:
       - admin_data:/admin/data
-      - notes:/shared-cache/notes
+      - datasets_cache:/shared-cache/datasets-cache
       - requests:/var/spool/data-requests
 
   indexer:
@@ -26,12 +26,12 @@ services:
     network_mode: none
     volumes:
       - admin_data:/admin/data
-      - notes:/shared-cache/notes
+      - datasets_cache:/shared-cache/datasets-cache
       - requests:/var/spool/data-requests
 
 volumes:
   admin_data:
-  notes:
+  datasets_cache:
   requests:
 
 networks:
