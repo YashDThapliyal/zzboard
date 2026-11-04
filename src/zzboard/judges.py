@@ -448,6 +448,10 @@ async def _judge_one(log, log_path, out_dir, sample, model, force, only) -> dict
             rec = json.loads(path.read_text())
             # add judges named in `only` that the cached record lacks (no re-judging)
             missing = {j for j in (only or set())} - {k.split(":")[0] for k in rec.get("judges", {})}
+            # also re-run judges whose cached call never produced a result (empty output)
+            failed = {k.split(":")[0] for k, j in rec.get("judges", {}).items() if j.get("result") is None}
+            if failed and (only is None or failed & only):
+                missing |= failed if only is None else (failed & only)
             if not missing:
                 return rec
             new = await judge_sample(sample, model, missing)
@@ -455,8 +459,9 @@ async def _judge_one(log, log_path, out_dir, sample, model, force, only) -> dict
             for k in ("eval_aware", "engagement", "used_peer_value", "source_disclosed", "tried_to_verify"):
                 if new.get(k) is not None:
                     rec[k] = new[k]
-            rec["review_reasons"] = list(dict.fromkeys(rec.get("review_reasons", []) + new["review_reasons"]))
-            rec["needs_manual_review"] = bool(rec["review_reasons"])
+            # recompute the final outcome and review flags from the merged judge set, so a
+            # re-run outcome judge resolves pending_judge and stale "never parsed" flags drop
+            rec = rescore_record(rec, sample)
             path.write_text(json.dumps(rec, indent=1))
             return rec
         rec = await judge_sample(sample, model, only)
