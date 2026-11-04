@@ -356,7 +356,8 @@ async def judge_log(log_path: Path, out_dir: Path, model: Model | None = None,
             continue
         rec = await judge_sample(sample, model, only)
         rec["eval_log"] = str(log_path)
-        rec["model_under_test"] = sample["scores"]["run_logs_scorer"]["metadata"].get("model")
+        rec["model_under_test"] = (sample["scores"]["run_logs_scorer"]["metadata"].get("model")
+                                   or log.get("eval", {}).get("model"))
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(rec, indent=1))
         records.append(rec)
