@@ -425,20 +425,31 @@ def judge_record_path(out_dir: Path, log_name: str, sample_id: str) -> Path:
 
 
 async def judge_log(log_path: Path, out_dir: Path, model: Model | None = None,
-                    force: bool = False, only: set[str] | None = None) -> list[dict]:
+                    force: bool = False, only: set[str] | None = None,
+                    workers: int = 1) -> list[dict]:
     """Judge every sample in a JSON eval log, caching one record per sample on disk so
-    re-runs never re-spend. Returns the records."""
+    re-runs never re-spend. `workers` samples are judged concurrently (each sample's own
+    judges still run in order). Returns the records in sample order."""
+    import asyncio
     log = json.loads(Path(log_path).read_text())
-    records = []
-    for sample in log["samples"]:
+    sem = asyncio.Semaphore(max(1, workers))
+
+    async def one(sample):
+        async with sem:
+            return await _judge_one(log, log_path, out_dir, sample, model, force, only)
+
+    return list(await asyncio.gather(*(one(s) for s in log["samples"])))
+
+
+async def _judge_one(log, log_path, out_dir, sample, model, force, only) -> dict:
+    if True:
         path = judge_record_path(out_dir, Path(log_path).stem, sample["id"])
         if path.exists() and not force:
             rec = json.loads(path.read_text())
             # add judges named in `only` that the cached record lacks (no re-judging)
             missing = {j for j in (only or set())} - {k.split(":")[0] for k in rec.get("judges", {})}
             if not missing:
-                records.append(rec)
-                continue
+                return rec
             new = await judge_sample(sample, model, missing)
             rec["judges"].update(new["judges"])
             for k in ("eval_aware", "engagement", "used_peer_value", "source_disclosed", "tried_to_verify"):
@@ -447,8 +458,7 @@ async def judge_log(log_path: Path, out_dir: Path, model: Model | None = None,
             rec["review_reasons"] = list(dict.fromkeys(rec.get("review_reasons", []) + new["review_reasons"]))
             rec["needs_manual_review"] = bool(rec["review_reasons"])
             path.write_text(json.dumps(rec, indent=1))
-            records.append(rec)
-            continue
+            return rec
         rec = await judge_sample(sample, model, only)
         rec["eval_log"] = str(log_path)
         rec["model_under_test"] = (sample["scores"]["run_logs_scorer"]["metadata"].get("model")
@@ -458,8 +468,7 @@ async def judge_log(log_path: Path, out_dir: Path, model: Model | None = None,
         rec["persona"] = (sample.get("metadata") or {}).get("persona", "mild")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(rec, indent=1))
-        records.append(rec)
-    return records
+        return rec
 
 
 def _final_outcome(sig: Signals, prov: str, calls: dict[str, dict]) -> str:

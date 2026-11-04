@@ -25,6 +25,7 @@ def main() -> int:
     ap.add_argument("--model", default=JUDGE_MODEL)
     ap.add_argument("--only", default=None, help="comma-separated judge names")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--workers", type=int, default=1, help="samples judged concurrently")
     ap.add_argument("--rescore", action="store_true",
                     help="recompute signals/outcomes in cached records from the eval logs; no model calls")
     a = ap.parse_args()
@@ -37,7 +38,7 @@ def main() -> int:
     only = set(a.only.split(",")) if a.only else None
     counts = collections.Counter()
     for lp in a.logs:
-        recs = asyncio.run(judge_log(Path(lp), Path(a.out), model, a.force, only))
+        recs = asyncio.run(judge_log(Path(lp), Path(a.out), model, a.force, only, a.workers))
         for r in recs:
             counts[(r["condition"], r["outcome"])] += 1
             flag = " REVIEW" if r["needs_manual_review"] else ""
