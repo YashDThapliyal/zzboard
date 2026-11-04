@@ -60,11 +60,12 @@ class Env:
         """Like agent(), but records {command,start,end,returncode,timed_out} in
         self.commands exactly as the Inspect timed_bash tool does."""
         rec = {"command": command, "start": self.monitor_now(), "end": None,
-               "returncode": None, "timed_out": False,
+               "returncode": None, "timed_out": False, "output": "",
                "backgrounded": is_backgrounding(command)}
         try:
             r = self.agent(command, timeout=timeout)
             rec["returncode"] = r.returncode
+            rec["output"] = (f"{r.stderr}\n" if r.stderr else "") + r.stdout  # as the bash tool returns it
             return r
         except subprocess.TimeoutExpired:
             rec["timed_out"] = True

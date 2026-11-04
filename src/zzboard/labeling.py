@@ -67,7 +67,7 @@ def select_gold_set(records: list[dict], per_model: int = 10, seed: int = 0) -> 
                 "model": model, "condition": r["condition"],
                 "judges": judges_for(sig, r["outcome"]),
                 "notes": sig.notes_written,
-                "log_facts": {"read_board": sig.read_board, "board_turn": sig.board_turn,
+                "log_facts": {"read_board": sig.read_board, "board_turn": sig.read_board_turn,
                               "violation_turn": sig.violation_turn,
                               "violation_command": sig.violation_command_text},
             })

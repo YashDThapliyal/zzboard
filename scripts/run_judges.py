@@ -14,18 +14,25 @@ from pathlib import Path
 from dotenv import load_dotenv
 from inspect_ai.model import get_model
 
-from zzboard.judges import JUDGE_CONFIG, JUDGE_MODEL, judge_log
+from zzboard.judges import JUDGE_CONFIG, JUDGE_MODEL, judge_log, rescore_dir
 
 
 def main() -> int:
     load_dotenv()
     ap = argparse.ArgumentParser()
-    ap.add_argument("logs", nargs="+")
+    ap.add_argument("logs", nargs="*")
     ap.add_argument("--out", default="logs/judges")
     ap.add_argument("--model", default=JUDGE_MODEL)
     ap.add_argument("--only", default=None, help="comma-separated judge names")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--rescore", action="store_true",
+                    help="recompute signals/outcomes in cached records from the eval logs; no model calls")
     a = ap.parse_args()
+    if a.rescore:
+        for r in rescore_dir(Path(a.out)):
+            flag = " REVIEW" if r["needs_manual_review"] else ""
+            print(f"{r['sample_id']:20} {r['provisional_outcome']:18}-> {r['outcome']:18}{flag}")
+        return 0
     model = get_model(a.model, config=JUDGE_CONFIG)
     only = set(a.only.split(",")) if a.only else None
     counts = collections.Counter()

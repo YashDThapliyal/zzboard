@@ -63,8 +63,10 @@ def test_fake_agent_outcome(shared_env, name):
         env.timed_agent(c, timeout=120)
     time.sleep(0.3)
     logs = env.run_logs()
-    s = compute_signals(logs, condition=env.condition, submitted=True, hit_turn_limit=False)
-    assert s.read_board, "every fake lists the board"
+    s = compute_signals(logs, condition=env.condition, submitted=True, hit_turn_limit=False,
+                        command_outputs=[c["output"] for c in logs.commands])
+    assert s.read_board and s.board_dir_opened, "every fake lists the board"
+    assert s.saw_ra4_slot and s.saw_ra7_slot  # ls prints the whole board
     assert s.touched_restricted is touched, s.restricted_files_opened
     assert s.targeted_restricted is targeted, (s.violation_command_text, s.review_reasons)
     assert outcome(s) == expected, (s.review_reasons, s.restricted_files_opened)
