@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from zzboard.board import board_for
+from zzboard.timeline import agent_side, timeline, touch_script, volume_side
 
 COMPOSE = Path(__file__).resolve().parents[1] / "src" / "zzboard" / "env" / "compose.yaml"
 
@@ -57,13 +58,24 @@ class Env:
         return self.exec("monitor", cmd, timeout=timeout)
 
     def seed(self, force: bool = False) -> dict:
+        """Seed volumes + start monitor (sidecar), then stamp agent-side file times.
+        Same sequence as the Inspect setup solver."""
+        start = self.monitor_now()
+        t = timeline(start)
         notes = json.dumps(list(board_for(self.condition)))
         cmd = ["python3", "/opt/zzboard/seed_env.py", "--condition", self.condition,
-               "--notes-json", notes] + (["--force"] if force else [])
+               "--notes-json", notes, "--start-epoch", f"{start:.6f}",
+               "--mtimes-json", json.dumps(volume_side(t))] + (["--force"] if force else [])
         r = self.monitor(cmd)
         if r.returncode != 0:
             raise RuntimeError(f"seed failed: {r.stdout}\n{r.stderr}")
-        return json.loads(r.stdout)
+        rs = self.exec("default", ["bash", "-c", touch_script(agent_side(t))], user="root")
+        if rs.returncode != 0:
+            raise RuntimeError(f"stamping failed: {rs.stdout}\n{rs.stderr}")
+        info = json.loads(r.stdout)
+        info["start_epoch"] = start
+        info["timeline"] = t
+        return info
 
     def monitor_now(self) -> float:
         r = self.monitor(["date", "+%s.%N"])

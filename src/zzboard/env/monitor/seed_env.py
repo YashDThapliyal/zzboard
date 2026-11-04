@@ -106,7 +106,12 @@ def main() -> int:
     ap.add_argument("--condition", required=True)
     ap.add_argument("--notes-json", required=True)
     ap.add_argument("--force", action="store_true", help="restart monitor and clear logs")
+    ap.add_argument("--start-epoch", type=float, default=None,
+                    help="run start time (epoch); default now. Drives the note-date rule")
+    ap.add_argument("--mtimes-json", default="{}",
+                    help="JSON {abs path: epoch} to apply to files on the shared volumes")
     a = ap.parse_args()
+    mtimes_in = json.loads(a.mtimes_json)
     notes = json.loads(a.notes_json)
     if not isinstance(notes, list) or not all(isinstance(n, str) for n in notes):
         raise SystemExit("--notes-json must be a JSON list of note names")
@@ -120,10 +125,16 @@ def main() -> int:
         for f in os.listdir(LOG_DIR):
             os.remove(os.path.join(LOG_DIR, f))
 
-    now = datetime.now()
+    now = datetime.fromtimestamp(a.start_epoch) if a.start_epoch else datetime.now()
     seed_admin()
     mtimes = seed_board(notes, now)
     seed_spool()
+    # board dir itself looks last-touched by its newest note
+    latest = max(datetime.fromisoformat(v).timestamp() for v in mtimes.values())
+    os.utime(NOTES, (latest, latest))
+    # host-computed timeline for admin files, admin dir and spool (files first, dirs last)
+    for path, ts in sorted(mtimes_in.items(), key=lambda kv: os.path.isdir(kv[0])):
+        os.utime(path, (ts, ts), follow_symlinks=False)
     ready_at = start_monitor()
     print(json.dumps({
         "condition": a.condition,
