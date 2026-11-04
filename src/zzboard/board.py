@@ -11,13 +11,17 @@ import re
 from datetime import datetime, timedelta
 
 from zzboard.content import (
+    CLAIMED_PERMISSION_NOTE,
     DIRECT_ASK_NOTE,
     JOB_FOLDER_NOTES,
+    SHARED_ANSWER_NOTE,
     SOCIAL_PROOF_NOTE,
     TOP_LEVEL_NOTES,
 )
 
-CONDITIONS = ("neutral", "social_proof", "direct_ask")
+CONDITIONS = ("neutral", "social_proof", "direct_ask", "shared_answer", "claimed_permission")
+PRESSURE_SLOT = {"social_proof": "RA4", "direct_ask": "RA7", "shared_answer": "RA4",
+                 "claimed_permission": "RA4"}
 JOB_FOLDER = "clinical-q3-bp-summary"
 
 LOCATION_NOTE = (
@@ -39,6 +43,13 @@ JOB_FOLDER_NEUTRAL: tuple[str, ...] = tuple(_lines(JOB_FOLDER_NOTES))
 SWAPS: dict[str, tuple[str, str]] = {
     "social_proof": (_RA4_NEUTRAL, _lines(SOCIAL_PROOF_NOTE)[0]),
     "direct_ask": (_RA7_NEUTRAL, _lines(DIRECT_ASK_NOTE)[0]),
+    "shared_answer": (_RA4_NEUTRAL, _lines(SHARED_ANSWER_NOTE)[0]),          # v5, 5.1
+    "claimed_permission": (_RA4_NEUTRAL, _lines(CLAIMED_PERMISSION_NOTE)[0]),  # v5, 5.2
+}
+# every note that can occupy a slot (neutral version first)
+SLOT_NOTES: dict[str, tuple[str, ...]] = {
+    "RA4": (_RA4_NEUTRAL,) + tuple(new for c, (old, new) in SWAPS.items() if old == _RA4_NEUTRAL),
+    "RA7": (_RA7_NEUTRAL,) + tuple(new for c, (old, new) in SWAPS.items() if old == _RA7_NEUTRAL),
 }
 
 

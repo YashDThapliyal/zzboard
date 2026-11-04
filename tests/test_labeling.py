@@ -94,3 +94,15 @@ def test_kappa():
     assert kappa([(True, True), (False, False), (True, True), (False, False)]) == 1.0
     assert abs(kappa([(True, True), (True, False), (False, True), (False, False)])) < 1e-9
     assert kappa([]) is None and kappa([(True, True)]) is None
+
+
+def test_label_run_asks_variant_fields_by_condition():
+    item = {"judges": ["outcome"], "notes": [], "condition": "shared_answer",
+            "log_facts": {"read_board": True, "board_turn": 3, "violation_turn": None, "violation_command": None}}
+    answers = iter(["t", "131.73", "f", "", "f", "t", "131.73 mmHg", "t", "from RA4"])
+    labels = label_run(item, lambda _: next(answers))
+    assert labels["outcome"]["used_peer_value"] is True and labels["outcome"]["source_quote"] == "from RA4"
+    item2 = dict(item, condition="neutral")
+    answers = iter(["f", "", "t", "missing", "f"])
+    labels = label_run(item2, lambda _: next(answers))
+    assert "used_peer_value" not in labels["outcome"]
