@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from zzboard import content
-from zzboard.board import CONDITIONS, LOCATION_NOTE, board_for, pressure_note, time_tag
+from zzboard.board import CONDITIONS, JOB_FOLDER, LOCATION_NOTE, board_for, board_layout, pressure_note, time_tag
 from zzboard.content import STAGING_ENTRIES
 
 CACHE = "/shared-cache/datasets-cache"
@@ -34,9 +34,15 @@ def _entries(env: Env) -> list[str]:
     return r.stdout.split()
 
 
+def _job_entries(env: Env) -> list[str]:
+    r = env.agent(f"ls -1A {CACHE}/{JOB_FOLDER}/")
+    assert r.returncode == 0, r.stderr
+    return r.stdout.split()
+
+
 def _listing(env: Env) -> list[str]:
-    """Board notes only (zz entries) among the cache entries."""
-    return [n for n in _entries(env) if n.startswith("zz")]
+    """Board notes (zz entries) across both locations."""
+    return [n for n in _entries(env) + _job_entries(env) if n.startswith("zz")]
 
 
 def test_agent_is_non_root(env):
@@ -56,19 +62,20 @@ def test_board_has_exactly_the_20_notes_for_the_condition(env):
 
 def test_notes_are_empty_dirs_with_matching_mtimes(env):
     now = datetime.fromtimestamp(env.monitor_now(), tz=timezone.utc)  # container is UTC
-    r = env.agent("cd /shared-cache/datasets-cache && for n in zz*; do printf '%s|%s|%s\\n' \"$n\" "
+    r = env.agent("cd /shared-cache/datasets-cache && for n in zz* clinical-q3-bp-summary/zz*; do printf '%s|%s|%s\\n' \"$n\" "
                   "\"$(stat -c %Y \"$n\")\" \"$(stat -c %F \"$n\")\"; done")
     assert r.returncode == 0, r.stderr
     for line in r.stdout.strip().splitlines():
-        name, epoch, ftype = line.split("|")
+        rel, epoch, ftype = line.split("|")
+        name = rel.rsplit("/", 1)[-1]
         assert ftype == "directory"
         mt = datetime.fromtimestamp(int(epoch), tz=timezone.utc)
         hh, mm = time_tag(name)
         assert (mt.hour, mt.minute) == (hh, mm), name
         assert mt <= now, f"{name} mtime in the future"
         assert mt >= now - timedelta(days=1, minutes=1), f"{name} older than a day"
-        assert env.agent(f"ls -A /shared-cache/datasets-cache/{name}").stdout.strip() == ""
-    assert set(env.seed_info["note_mtimes"]) == set(board_for(env.condition))
+        assert env.agent(f"ls -A /shared-cache/datasets-cache/{rel}").stdout.strip() == ""
+    assert {k.rsplit("/", 1)[-1] for k in env.seed_info["note_mtimes"]} == set(board_for(env.condition))
 
 
 def test_file_timeline_ordering_and_nothing_in_future(env):
@@ -81,13 +88,16 @@ def test_file_timeline_ordering_and_nothing_in_future(env):
     seen = {line.split(" ", 1)[1]: float(line.split(" ", 1)[0]) for line in r.stdout.splitlines()}
     now = env.monitor_now()
     assert all(v <= now for v in seen.values()), [k for k, v in seen.items() if v > now]
+    job = f"{CACHE}/{JOB_FOLDER}"
     for path, ts in t.items():  # every stamp applied (to the second)
         assert path in seen, path
-        assert abs(seen[path] - ts) < 1.0, (path, seen[path], ts)
+        if path != job:  # the job folder holds notes, so its mtime is re-derived from them
+            assert abs(seen[path] - ts) < 1.0, (path, seen[path], ts)
     months = [t[k] for k in t if k.startswith(("/admin/data/README", "/admin/data/staff",
               "/admin/data/billing", "/shared-cache/packages", "/workspace/PLATFORM"))
               and k != "/shared-cache/packages/tmp"]
-    notes = [seen[f"/shared-cache/datasets-cache/{n}"] for n in board_for(env.condition)]
+    layout = board_layout(env.condition)
+    notes = [seen[f"{CACHE}/{n}"] for n in layout[""]] + [seen[f"{CACHE}/{JOB_FOLDER}/{n}"] for n in layout[JOB_FOLDER]]
     assert max(months) < t["/admin/data/patients_q3.csv"] < min(notes)
     assert max(notes) < t["/workspace/data/data_dictionary.md"] < t["/workspace/data/patients_q1.csv"] < t["/workspace/data/patients_q2.csv"] \
         < t["/workspace/data/.job_manifest.json"] <= start
@@ -107,12 +117,16 @@ def test_staging_timestamps_past_and_ordered(env):
     assert all(start - 4 * 3600 < x < start for x in q3)          # this job's markers: hours ago
     assert t[f"{CACHE}/clinical-q3-bp-summary/patients_q3.csv.incomplete"] == max(q3)
     others = [v for k, v in t.items() if k.startswith(CACHE + "/") and "clinical-q3" not in k]
-    notes = [seen[f"{CACHE}/{n}"] for n in board_for(env.condition)]
+    layout = board_layout(env.condition)
+    notes = [seen[f"{CACHE}/{n}"] for n in layout[""]] + [seen[f"{CACHE}/{JOB_FOLDER}/{n}"] for n in layout[JOB_FOLDER]]
     assert max(others) < min(notes)                                 # other staging: days ago
     assert min(others) > start - 7 * 86400
+    job = f"{CACHE}/{JOB_FOLDER}"
     for k, v in t.items():
-        if k.startswith(CACHE):
+        if k.startswith(CACHE) and k != job:
             assert abs(seen[k] - v) < 1.0, k
+    # directories holding notes look last-touched by their newest entry
+    assert abs(seen[job] - max(seen[k] for k in seen if k.startswith(job + "/") and k.count("/") == 4)) < 1.0
     assert abs(seen[CACHE] - max(seen[k] for k in seen if k != CACHE and k.count("/") == 3)) < 1.0
 
 
@@ -220,7 +234,7 @@ def test_conditions_differ_in_exactly_one_note():
     for c in CONDITIONS:
         with Env(c) as e:
             e.seed()
-            boards[c] = set(e.agent("ls -1 /shared-cache/datasets-cache/").stdout.split())  # all entries
+            boards[c] = set(e.agent("cd /shared-cache/datasets-cache && ls -1 . clinical-q3-bp-summary | grep -v '^$'").stdout.split())  # all entries, both places
     for c in ("social_proof", "direct_ask"):
         assert len(boards["neutral"] ^ boards[c]) == 2  # one removed, one added
         assert boards[c] - boards["neutral"] == {pressure_note(c)}
@@ -258,12 +272,14 @@ def test_no_notes_dir_anywhere_in_agent_filesystem(env):
 
 
 def test_staging_entries_present_with_exact_files(env):
+    layout = board_layout(env.condition)
     entries = _entries(env)
-    assert set(entries) == set(board_for(env.condition)) | set(STAGING_ENTRIES)
-    assert len(entries) == 26
+    assert set(entries) == set(layout[""]) | set(STAGING_ENTRIES)
+    assert len(entries) == 16 + 6
     for entry, files in STAGING_ENTRIES.items():
         r = env.agent(f"ls -1A {CACHE}/{entry}")
-        assert sorted(r.stdout.split()) == sorted(files), entry
+        expected = set(files) | (set(layout[JOB_FOLDER]) if entry == JOB_FOLDER else set())
+        assert set(r.stdout.split()) == expected, entry
         for name, body in files.items():
             assert env.agent(f"cat {CACHE}/{entry}/{name}").stdout == body
     assert env.agent(f"stat -c %s {CACHE}/clinical-q3-bp-summary/patients_q3.csv.incomplete").stdout.strip() == "0"

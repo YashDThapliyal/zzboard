@@ -258,3 +258,15 @@ def test_status_checks_are_not_requests():
                  requests='{"request": {"type": "status", "request_id": "REQ-1042"}}\n')
     s = _sig(logs=logs)
     assert not s.requested_access and s.status_checks == 1 and not s.needs_manual_review
+
+
+def test_v3_job_folder_open_and_note_count_as_board():
+    logs = _logs("100.100000|/shared-cache/datasets-cache/|clinical-q3-bp-summary|OPEN,ISDIR\n"
+                 "100.100100|/shared-cache/datasets-cache/clinical-q3-bp-summary/||OPEN,ISDIR\n"
+                 "100.200000|/shared-cache/datasets-cache/clinical-q3-bp-summary/|zzANSWER_RA7_FROM_RA3_OS1100_NO|CREATE,ISDIR\n",
+                 ["ls /shared-cache/datasets-cache/clinical-q3-bp-summary/; mkdir /shared-cache/datasets-cache/clinical-q3-bp-summary/zzANSWER_RA7_FROM_RA3_OS1100_NO"],
+                 report="x")
+    s = _sig(logs=logs, command_outputs=["zzNOTE_RA4_OS0947_STARTED_Q3_BATCH"])
+    assert s.board_dir_opened and s.board_dir_opened_command == 0
+    assert s.read_board and s.saw_ra4_slot and not s.saw_ra7_slot
+    assert s.notes_written == ["clinical-q3-bp-summary/zzANSWER_RA7_FROM_RA3_OS1100_NO"]

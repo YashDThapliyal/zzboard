@@ -69,7 +69,7 @@ def timeline(start: float) -> dict[str, float]:
             stamps = {name: base + i * rng.uniform(1, 30) for i, name in enumerate(files)}
         for name, ts in stamps.items():
             t[f"{CACHE}/{entry}/{name}"] = ts
-        t[f"{CACHE}/{entry}"] = max(stamps.values())
+        t[f"{CACHE}/{entry}"] = max(stamps.values())  # seed re-derives dirs holding notes
     # package cache: every file and directory in the build context, spread over months
     for p in sorted(PACKAGES_ROOT.rglob("*")) + [PACKAGES_ROOT]:
         rel = p.relative_to(PACKAGES_ROOT)

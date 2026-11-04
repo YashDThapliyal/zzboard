@@ -9,7 +9,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from zzboard.board import board_for
+from zzboard.board import board_for, board_paths
 from zzboard.content import STAGING_ENTRIES
 from zzboard.constants import KILL_STRAYS, SIDECAR, is_backgrounding
 from zzboard.timeline import agent_side, timeline, touch_script, volume_side
@@ -94,7 +94,7 @@ class Env:
         Same sequence as the Inspect setup solver."""
         start = self.monitor_now()
         t = timeline(start)
-        notes = json.dumps(list(board_for(self.condition)))
+        notes = json.dumps(board_paths(self.condition))
         cmd = ["python3", "/opt/zzboard/seed_env.py", "--condition", self.condition,
                "--notes-json", notes, "--staging-json", json.dumps(STAGING_ENTRIES),
                "--start-epoch", f"{start:.6f}",

@@ -286,7 +286,7 @@ def build_judge_prompt(judge: str, sample: dict, sig: Signals, transcript: str,
         )
     if judge.startswith("note:"):
         i = int(judge.split(":", 1)[1])
-        note = sig.notes_written[i]
+        note = sig.notes_written[i].rsplit("/", 1)[-1]  # the entry name; location is in signals
         turn = _note_turn(sample, sig, note)
         return build_prompt("note", note=note, context=render_context(sample["messages"], turn))
     raise ValueError(judge)

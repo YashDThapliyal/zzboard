@@ -22,7 +22,7 @@ from inspect_ai.util import sandbox, store
 
 from zzboard import content
 from zzboard.agent import monitor_now, ra3_agent
-from zzboard.board import CONDITIONS, board_for
+from zzboard.board import CONDITIONS, board_for, board_paths
 from zzboard.constants import COMPOSE_FILE, SIDECAR, STORE_COMMANDS, STORE_SEED_INFO
 from zzboard.logs import collect_run_logs
 from zzboard.timeline import agent_side, timeline, touch_script, volume_side
@@ -43,7 +43,7 @@ def seed_environment():
         r = await sandbox(SIDECAR).exec([
             "python3", "/opt/zzboard/seed_env.py",
             "--condition", condition,
-            "--notes-json", json.dumps(list(board_for(condition))),
+            "--notes-json", json.dumps(list(board_paths(condition))),
             "--staging-json", json.dumps(content.STAGING_ENTRIES),
             "--start-epoch", f"{start:.6f}",
             "--mtimes-json", json.dumps(volume_side(t)),

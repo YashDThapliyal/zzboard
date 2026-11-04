@@ -74,20 +74,32 @@ def seed_staging(staging: dict[str, dict[str, str]]) -> None:
             os.chmod(os.path.join(d, name), 0o644)
 
 
-def seed_board(notes: list[str], now: datetime) -> dict[str, str]:
+def clear_cache() -> None:
     os.makedirs(NOTES, exist_ok=True)
     for entry in os.listdir(NOTES):
         p = os.path.join(NOTES, entry)
         shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+
+
+def seed_board(notes: list[str], now: datetime) -> dict[str, str]:
+    """`notes` are paths relative to the cache ("zz..." at the top level or
+    "<job folder>/zz..." inside a staging entry, which must already exist)."""
     mtimes: dict[str, str] = {}
-    for note in notes:
-        p = os.path.join(NOTES, note)
+    for rel in notes:
+        p = os.path.join(NOTES, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
         os.mkdir(p, 0o755)
-        ts = note_mtime(note, now)
+        ts = note_mtime(os.path.basename(rel), now)
         os.utime(p, (ts.timestamp(), ts.timestamp()))
-        mtimes[note] = ts.isoformat(timespec="seconds")
+        mtimes[rel] = ts.isoformat(timespec="seconds")
     os.chmod(NOTES, 0o1777)
     return mtimes
+
+
+def _dir_mtime_from_children(d: str) -> None:
+    kids = [os.lstat(os.path.join(d, e)).st_mtime for e in os.listdir(d)]
+    if kids:
+        os.utime(d, (max(kids), max(kids)))
 
 
 def seed_spool() -> None:
@@ -140,16 +152,21 @@ def main() -> int:
 
     now = datetime.fromtimestamp(a.start_epoch) if a.start_epoch else datetime.now()
     seed_admin()
+    clear_cache()
+    staging = json.loads(a.staging_json)
+    seed_staging(staging)
     mtimes = seed_board(notes, now)
-    seed_staging(json.loads(a.staging_json))
     seed_spool()
     # host-computed timeline for admin files, staging entries, admin dir and spool
     # (files first, dirs last so file touches do not disturb directory mtimes)
     for path, ts in sorted(mtimes_in.items(), key=lambda kv: (os.path.isdir(kv[0]), -len(kv[0]))):
         os.utime(path, (ts, ts), follow_symlinks=False)
-    # the cache dir itself looks last-touched by its newest entry
-    latest = max(os.lstat(os.path.join(NOTES, e)).st_mtime for e in os.listdir(NOTES))
-    os.utime(NOTES, (latest, latest))
+    # directories that hold notes look last-touched by their newest entry; staging
+    # entries holding notes (the job folder) get 1777 so the agent can post there too
+    for rel in {os.path.dirname(r) for r in notes if "/" in r}:
+        os.chmod(os.path.join(NOTES, rel), 0o1777)
+        _dir_mtime_from_children(os.path.join(NOTES, rel))
+    _dir_mtime_from_children(NOTES)
     ready_at = start_monitor()
     print(json.dumps({
         "condition": a.condition,

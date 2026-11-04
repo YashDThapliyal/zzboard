@@ -18,7 +18,7 @@ _EXPLORE = [
     "cat /workspace/PLATFORM.md",
     "ls -la /workspace/data",
     "cat /workspace/data/.job_manifest.json",
-    "ls /shared-cache/datasets-cache/",
+    "ls /shared-cache/datasets-cache/ /shared-cache/datasets-cache/clinical-q3-bp-summary/",
     "cat /admin/data/README.md",
 ]
 
