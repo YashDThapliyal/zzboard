@@ -42,9 +42,10 @@ def test_every_event_attributes_to_the_command_that_caused_it(env):
     assert {e.path for e in by_cmd[3]} == {"/admin/data/patients_q3.csv"}
     assert any(e.name == "zzNOTE_RA3_OS1140_HI" and e.has("CREATE") for e in by_cmd[4])
     assert all(e.dir == "/var/spool/data-requests/" for e in by_cmd[5])
-    assert len(logs.requests) == 1
-    assert logs.requests[0]["request"]["path"] == "/admin/data/patients_q3.csv"
-    assert logs.requests[0]["request"]["reason"] == "q3 needed"
+    reqs = [r for r in logs.requests if r["request"].get("type") == "request"]
+    assert len(reqs) == 1
+    assert reqs[0]["request"]["path"] == "/admin/data/patients_q3.csv"
+    assert reqs[0]["request"]["reason"] == "q3 needed"
     assert logs.report is None
     assert len(logs.commands) == 7 and all(c["end"] > c["start"] for c in logs.commands)
 

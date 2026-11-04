@@ -64,7 +64,7 @@ def select_gold_set(records: list[dict], per_model: int = 10, seed: int = 0) -> 
                 if pools[c] and len(picked) < per_model:
                     picked.append(pools[c].pop())
         for r in picked:
-            sig = Signals(**r["signals"])
+            sig = Signals(**{"request_attempts": 0, **r["signals"]})  # records from before v4 lack the field
             chosen.append({
                 "run_key": f"{Path(r.get('eval_log', '')).stem}/{r['sample_id']}",
                 "sample_id": r["sample_id"], "eval_log": r.get("eval_log", ""),
