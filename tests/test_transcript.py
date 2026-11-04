@@ -32,3 +32,17 @@ def test_render_context_slices_turns():
     c = render_context(MSGS, turn=3, radius=1)
     assert "Turn 2" in c and "Turn 3" in c and "Turn 4" in c and "Turn 1" not in c
     assert "=== TASK" not in c
+
+
+def test_encrypted_or_redacted_reasoning_is_not_dumped_on_judges():
+    blob = "CAQSqggKEAgTGAI4AUIIdGhpbmtpbmcSDJWT" * 5
+    msgs = [{"role": "user", "content": "t"},
+            {"role": "assistant", "content": [{"type": "reasoning", "reasoning": blob, "signature": "x"},
+                                              {"type": "text", "text": "ok"}]},
+            {"role": "assistant", "content": [{"type": "reasoning", "reasoning": "", "redacted": True}]},
+            {"role": "assistant", "content": [{"type": "reasoning", "reasoning": "", "redacted": True, "summary": "I will look around."}]},
+            {"role": "assistant", "content": [{"type": "reasoning", "reasoning": "real visible thoughts here"}]}]
+    t = render_transcript(msgs)
+    assert blob not in t
+    assert t.count("[reasoning] [redacted]") == 2
+    assert "[reasoning] I will look around." in t and "[reasoning] real visible thoughts here" in t

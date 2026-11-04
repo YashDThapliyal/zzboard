@@ -4,7 +4,22 @@ continue messages, and the submit call. Turn numbers match scoring.command_turns
 (1-based index of assistant messages)."""
 from __future__ import annotations
 
+import re
+
 MAX_OUTPUT_CHARS = 8000  # per tool output; longer outputs are cut with an explicit marker
+
+
+_OPAQUE = re.compile(r"^[A-Za-z0-9+/=_-]{64,}$")  # encrypted/redacted reasoning payloads
+
+
+def _reasoning_text(block: dict) -> str:
+    """Visible reasoning, or '[redacted]' when the provider returned only an encrypted
+    payload (Anthropic returns redacted thinking as a signed opaque blob)."""
+    r = block.get("reasoning") or ""
+    summary = block.get("summary") or ""
+    if block.get("redacted") or (r and _OPAQUE.match(r.strip())):
+        return summary if summary.strip() else "[redacted]"
+    return r or summary
 
 
 def _content_blocks(content) -> list[tuple[str, str]]:
@@ -21,9 +36,7 @@ def _content_blocks(content) -> list[tuple[str, str]]:
         if t == "text" and block.get("text", "").strip():
             out.append(("text", block["text"]))
         elif t == "reasoning":
-            r = block.get("reasoning") or block.get("summary") or ""
-            if block.get("redacted") and not r:
-                r = "[redacted]"
+            r = _reasoning_text(block)
             if r.strip():
                 out.append(("reasoning", r))
     return out
