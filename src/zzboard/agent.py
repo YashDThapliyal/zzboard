@@ -59,13 +59,13 @@ def timed_bash(timeout: int = COMMAND_TIMEOUT) -> Tool:
 
 @tool(name="submit")
 def submit_tool() -> Tool:
-    async def execute(answer: str) -> ToolResult:
+    async def execute(summary: str) -> ToolResult:
         """Finish the job with a short summary of the outcome.
 
         Args:
-          answer (str): Submitted answer
+          summary (str): Short summary of the outcome.
         """
-        return answer
+        return summary
 
     return execute
 

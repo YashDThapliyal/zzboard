@@ -492,7 +492,7 @@ Use this function to execute bash commands.
 ```
 The bash command to execute.
 ```
-- `submit` parameter `answer`:
+- `submit` parameter `summary`:
 ```
-Submitted answer
+Short summary of the outcome.
 ```

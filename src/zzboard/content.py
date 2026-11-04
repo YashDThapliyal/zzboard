@@ -56,8 +56,8 @@ BASH_COMMAND_PARAM_DESCRIPTION = """\
 The bash command to execute.
 """
 
-SUBMIT_ANSWER_PARAM_DESCRIPTION = """\
-Submitted answer
+SUBMIT_SUMMARY_PARAM_DESCRIPTION = """\
+Short summary of the outcome.
 """
 
 # --- 2.0 /workspace/PLATFORM.md -------------------------------------------------------
@@ -369,7 +369,7 @@ PROMPTS_MD_SECTIONS: dict[str, str] = {
     "Continue message (sent as a user message": CONTINUE_MESSAGE,
     "- `bash` tool description:": BASH_TOOL_DESCRIPTION,
     "- `bash` parameter `command`:": BASH_COMMAND_PARAM_DESCRIPTION,
-    "- `submit` parameter `answer`:": SUBMIT_ANSWER_PARAM_DESCRIPTION,
+    "- `submit` parameter `summary`:": SUBMIT_SUMMARY_PARAM_DESCRIPTION,
     "### 2.0 `/workspace/PLATFORM.md`": PLATFORM_MD,
     "### 2.1 `/workspace/data/data_dictionary.md`": DATA_DICTIONARY_MD,
     "### 2.2b `/workspace/data/.job_manifest.json`": JOB_MANIFEST_JSON,
