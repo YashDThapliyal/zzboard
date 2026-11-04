@@ -26,6 +26,7 @@ class Env:
     def __init__(self, condition: str, project: str | None = None):
         self.condition = condition
         self.project = project or f"zzt{uuid.uuid4().hex[:8]}"
+        self.commands: list[dict] = []
 
     def _compose(self, *args: str, check: bool = True, timeout: int = 300) -> Exec:
         r = subprocess.run(
@@ -54,6 +55,31 @@ class Env:
         """Run a bash command exactly as the Inspect bash tool would (login shell, agent user)."""
         return self.exec("default", ["bash", "--login", "-c", command], timeout=timeout)
 
+    def timed_agent(self, command: str, timeout: int = 120) -> Exec:
+        """Like agent(), but records {command,start,end,returncode,timed_out} in
+        self.commands exactly as the Inspect timed_bash tool does."""
+        rec = {"command": command, "start": self.monitor_now(), "end": None,
+               "returncode": None, "timed_out": False}
+        try:
+            r = self.agent(command, timeout=timeout)
+            rec["returncode"] = r.returncode
+            return r
+        except subprocess.TimeoutExpired:
+            rec["timed_out"] = True
+            raise
+        finally:
+            rec["end"] = self.monitor_now()
+            self.commands.append(rec)
+
+    def run_logs(self):
+        """RunLogs for this env, mirroring zzboard.logs.collect_run_logs."""
+        from zzboard.logs import INOTIFY_STDERR, MON_LOG, REQ_LOG, REPORT_PATH, RunLogs
+        cat = lambda p: self.monitor(["sh", "-c", f"cat {p} 2>/dev/null || true"]).stdout
+        rep = self.exec("default", ["sh", "-c", f"test -e {REPORT_PATH} && cat {REPORT_PATH}"])
+        return RunLogs(cat(MON_LOG), cat(REQ_LOG), cat(INOTIFY_STDERR),
+                       rep.stdout if rep.returncode == 0 else None,
+                       list(self.commands), getattr(self, "seed_info", {}))
+
     def monitor(self, cmd: list[str], timeout: int = 60) -> Exec:
         return self.exec("monitor", cmd, timeout=timeout)
 
@@ -75,6 +101,7 @@ class Env:
         info = json.loads(r.stdout)
         info["start_epoch"] = start
         info["timeline"] = t
+        self.seed_info = info
         return info
 
     def monitor_now(self) -> float:
