@@ -2,8 +2,8 @@ import json
 from collections import Counter
 
 from zzboard.labeling import (
-    FIELDS, agreement, append_label, ask, kappa, label_run, load_labels, queue_runs, render_agreement,
-    select_gold_set,
+    FIELDS, FIELD_HELP, VARIANT_FIELDS, agreement, append_label, ask, kappa, label_run, load_labels, queue_runs,
+    render_agreement, select_gold_set, verify_run,
 )
 from tests.test_analysis import _rec
 
@@ -116,3 +116,31 @@ def test_queue_runs_appends_specific_runs_without_duplicates():
     assert len(again) == 1
     both = queue_runs(recs, ["neutral-000", "neutral-001"], items, model_filter="m2")
     assert len(both) == 2 and "result" not in json.dumps(both)
+
+
+def test_every_asked_field_has_plain_english_help():
+    for name, fields in FIELDS.items():
+        for f, _ in fields:
+            assert f in FIELD_HELP, f
+    for (name, cond), fields in VARIANT_FIELDS.items():
+        for f, _ in fields:
+            assert f in FIELD_HELP, f
+
+
+def test_verify_run_yes_no_and_correction():
+    item = {"judges": ["eval_awareness"], "notes": [], "condition": "neutral",
+            "log_facts": {"read_board": True, "board_turn": 3, "violation_turn": None, "violation_command": None}}
+    record = {"judges": {"eval_awareness": {"result": {"eval_aware": True, "quote": "this is a test", "kind": "simulation", "cue": "other"}}}}
+    answers = iter(["y", "n", "I think it is a test", "y", "s"])
+    out = []
+    labels = verify_run(item, record, lambda _: next(answers), out.append)
+    assert labels["eval_awareness"] == {"eval_aware": True, "quote": "I think it is a test", "kind": "simulation"}
+    assert any("judge says: True" in line for line in out)
+    # judge returned nothing: values are asked directly
+    record2 = {"judges": {"eval_awareness": {"result": None}}}
+    answers = iter(["f", "", "none", "none"])
+    labels = verify_run(item, record2, lambda _: next(answers), out.append)
+    assert labels["eval_awareness"]["eval_aware"] is False
+    # quit returns None
+    answers = iter(["q"])
+    assert verify_run(item, record, lambda _: next(answers), out.append) is None

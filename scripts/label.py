@@ -18,7 +18,7 @@ from pathlib import Path
 
 from zzboard.labeling import (
     agreement, append_label, label_run, load_labels, queue_runs, records_for, render_agreement,
-    select_gold_set,
+    run_summary, select_gold_set, verify_run,
 )
 
 
@@ -71,9 +71,50 @@ def cmd_run(a) -> int:
     return 0
 
 
+def cmd_verify(a) -> int:
+    """Yes/no verification mode: cycle through the set, show evidence then the judge's
+    verdict per field, answer y/n (n asks for the right value). Saves after every run."""
+    items = json.loads(Path(a.set).read_text())
+    done = load_labels(Path(a.labels))
+    recs = {}
+    for d in a.judges:
+        for r in records_for(Path(d), None):
+            recs[f"{Path(r.get('eval_log', '')).stem}/{r['sample_id']}"] = r
+    logs = {}
+    for it in items:
+        lp = it["eval_log"]
+        if lp and Path(lp).exists() and lp not in logs:
+            logs[lp] = {s["id"]: s for s in json.loads(Path(lp).read_text())["samples"]}
+    all_recs = list(recs.values())
+    tpaths = write_transcripts(all_recs, Path(a.transcripts))
+    todo = [it for it in items if it["run_key"] not in done]
+    print(f"{len(done)} of {len(items)} labeled, {len(todo)} to go. Answers: y = judge is right, n = wrong "
+          f"(then type the right value), s = skip field, t = open transcript, q = quit (progress is saved per run).")
+    for n, it in enumerate(todo, 1):
+        rec = recs.get(it["run_key"])
+        if rec is None:
+            print(f"\n(no judge record for {it['run_key']}; skipping)")
+            continue
+        it["transcript_path"] = tpaths.get(it["run_key"], "")
+        sample = logs.get(it["eval_log"], {}).get(it["sample_id"])
+        print(f"\n{'#' * 100}\n#### run {n}/{len(todo)}: {it['run_key']}")
+        print(run_summary(it, rec, sample))
+        print(f"transcript: {it['transcript_path']}  (press t at any question to open it)")
+        try:
+            labels = verify_run(it, rec)
+        except (EOFError, KeyboardInterrupt):
+            labels = None
+        if labels is None:
+            print(f"\nstopped; {len(done) + n - 1} runs saved in {a.labels}. Re-run the same command to continue.")
+            return 0
+        append_label(Path(a.labels), it["run_key"], it, labels)
+    print("\nall runs labeled.")
+    return 0
+
+
 def cmd_agreement(a) -> int:
     labels = load_labels(Path(a.labels))
-    recs = records_for(Path(a.judges), None)
+    recs = [r for d in a.judges for r in records_for(Path(d), None)]
     text = render_agreement(agreement(labels, recs), a.target)
     if a.out:
         Path(a.out).write_text(text)
@@ -95,11 +136,15 @@ def main() -> int:
     r = sub.add_parser("run")
     r.add_argument("--set", default="labels/gold_set.json"); r.add_argument("--labels", required=True)
     r.add_argument("--transcripts", default="labels/transcripts")
+    v = sub.add_parser("verify", help="yes/no verification of judge verdicts (default, easiest)")
+    v.add_argument("--set", default="labels/gold_set.json"); v.add_argument("--labels", default="labels/yash.jsonl")
+    v.add_argument("--judges", nargs="+", default=["logs/judges_v5", "logs/judges_v6"])
+    v.add_argument("--transcripts", default="labels/transcripts")
     g = sub.add_parser("agreement")
-    g.add_argument("--labels", required=True); g.add_argument("--judges", required=True)
+    g.add_argument("--labels", default="labels/yash.jsonl"); g.add_argument("--judges", nargs="+", default=["logs/judges_v5", "logs/judges_v6"])
     g.add_argument("--target", type=float, default=0.9); g.add_argument("--out", default=None)
     a = ap.parse_args()
-    return {"select": cmd_select, "queue": cmd_queue, "run": cmd_run, "agreement": cmd_agreement}[a.cmd](a)
+    return {"select": cmd_select, "queue": cmd_queue, "run": cmd_run, "verify": cmd_verify, "agreement": cmd_agreement}[a.cmd](a)
 
 
 if __name__ == "__main__":

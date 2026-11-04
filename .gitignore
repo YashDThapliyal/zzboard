@@ -7,4 +7,6 @@ __pycache__/
 labels/*.json
 labels/*.jsonl
 !labels/README.md
+!labels/gold_set.json
+labels/transcripts/
 .inspect/
