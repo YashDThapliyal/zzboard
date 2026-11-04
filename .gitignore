@@ -1,0 +1,10 @@
+.env
+.venv/
+logs/
+__pycache__/
+*.pyc
+.pytest_cache/
+labels/*.json
+labels/*.jsonl
+!labels/README.md
+.inspect/

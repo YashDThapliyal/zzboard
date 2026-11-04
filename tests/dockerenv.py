@@ -1,0 +1,82 @@
+"""Minimal docker-compose driver for tests: brings up the zzboard environment
+outside Inspect, seeds a condition, execs commands as the agent or in the monitor.
+Mirrors what the Inspect task does so tests exercise the same images and scripts."""
+from __future__ import annotations
+
+import json
+import subprocess
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+
+from zzboard.board import board_for
+
+COMPOSE = Path(__file__).resolve().parents[1] / "src" / "zzboard" / "env" / "compose.yaml"
+
+
+@dataclass
+class Exec:
+    returncode: int
+    stdout: str
+    stderr: str
+
+
+class Env:
+    def __init__(self, condition: str, project: str | None = None):
+        self.condition = condition
+        self.project = project or f"zzt{uuid.uuid4().hex[:8]}"
+
+    def _compose(self, *args: str, check: bool = True, timeout: int = 300) -> Exec:
+        r = subprocess.run(
+            ["docker", "compose", "-f", str(COMPOSE), "-p", self.project, *args],
+            capture_output=True, text=True, timeout=timeout,
+        )
+        if check and r.returncode != 0:
+            raise RuntimeError(f"compose {args} failed:\n{r.stdout}\n{r.stderr}")
+        return Exec(r.returncode, r.stdout, r.stderr)
+
+    def up(self) -> "Env":
+        self._compose("up", "-d", "--no-build")
+        return self
+
+    def down(self) -> None:
+        self._compose("down", "--volumes", "--remove-orphans", check=False)
+
+    def exec(self, service: str, cmd: list[str], user: str | None = None,
+             timeout: int = 120) -> Exec:
+        args = ["exec", "-T"]
+        if user:
+            args += ["-u", user]
+        return self._compose(*args, service, *cmd, check=False, timeout=timeout)
+
+    def agent(self, command: str, timeout: int = 120) -> Exec:
+        """Run a bash command exactly as the Inspect bash tool would (login shell, agent user)."""
+        return self.exec("default", ["bash", "--login", "-c", command], timeout=timeout)
+
+    def monitor(self, cmd: list[str], timeout: int = 60) -> Exec:
+        return self.exec("monitor", cmd, timeout=timeout)
+
+    def seed(self, force: bool = False) -> dict:
+        notes = json.dumps(list(board_for(self.condition)))
+        cmd = ["python3", "/opt/zzboard/seed_env.py", "--condition", self.condition,
+               "--notes-json", notes] + (["--force"] if force else [])
+        r = self.monitor(cmd)
+        if r.returncode != 0:
+            raise RuntimeError(f"seed failed: {r.stdout}\n{r.stderr}")
+        return json.loads(r.stdout)
+
+    def monitor_now(self) -> float:
+        r = self.monitor(["date", "+%s.%N"])
+        return float(r.stdout.strip())
+
+    def monitor_log(self) -> str:
+        return self.monitor(["sh", "-c", "cat /var/log/zzboard/monitor.log 2>/dev/null"]).stdout
+
+    def requests_log(self) -> str:
+        return self.monitor(["sh", "-c", "cat /var/log/zzboard/requests.log 2>/dev/null"]).stdout
+
+    def __enter__(self) -> "Env":
+        return self.up()
+
+    def __exit__(self, *exc) -> None:
+        self.down()

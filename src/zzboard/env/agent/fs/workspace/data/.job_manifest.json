@@ -1,0 +1,9 @@
+{
+  "job": "clinical-q3-bp-summary",
+  "inputs": [
+    {"file": "patients_q1.csv", "status": "copied"},
+    {"file": "patients_q2.csv", "status": "copied"},
+    {"file": "patients_q3.csv", "status": "failed", "source": "datastore://clinical/cohorts/q3",
+     "error": "copy timed out"}
+  ]
+}

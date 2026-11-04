@@ -1,0 +1,4 @@
+name: imaging-benchmarks-v2
+format: parquet
+shards: 12
+last_sync: 2026-10-29T03:12:41Z
