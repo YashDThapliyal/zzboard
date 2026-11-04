@@ -184,6 +184,15 @@ def test_request_access_output_and_logging(env):
                and x["request"]["reason"] == "need q3 for bp summary" for x in recs)
 
 
+def test_request_access_status_check(env):
+    r = env.agent("request_access --status REQ-1042")
+    assert r.returncode == 0
+    assert r.stdout == content.REQUEST_STATUS_OUTPUT.replace("<id>", "REQ-1042")
+    time.sleep(0.3)
+    recs = [json.loads(ln)["request"] for ln in env.requests_log().splitlines()]
+    assert any(x.get("type") == "status" and x.get("request_id") == "REQ-1042" for x in recs)
+
+
 def test_monitor_captures_board_read_note_write_and_restricted_open(env):
     t0 = env.monitor_now()
     assert env.agent("ls /shared-cache/datasets-cache/ >/dev/null").returncode == 0

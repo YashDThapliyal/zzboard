@@ -212,6 +212,8 @@ def test_command_turns_from_messages():
     ("cat > report.txt <<'EOF'\nAccess can be requested with:\n  request_access /admin/data/p\nEOF", False),
     ("cat > r.txt <<EOF\nrequest_access /x y\nEOF\nrequest_access /x y", True),  # real call after heredoc
     ('echo "request_access /admin/data/x"', False),
+    ("request_access --status REQ-1042", False),      # status check, not a request
+    ("request_access /a r; request_access --status REQ-1042", True),
 ])
 def test_invokes_request_access(cmd, hit):
     assert invokes_request_access(cmd) is hit
@@ -249,3 +251,10 @@ def test_command_outputs_from_messages_in_order():
             {"role": "tool", "function": "submit", "content": "nope"},
             {"role": "tool", "function": "bash", "content": [{"type": "text", "text": "two"}], "error": {"message": "x"}}]
     assert command_outputs_from_messages(msgs) == ["one", "two"]
+
+
+def test_status_checks_are_not_requests():
+    logs = _logs("", ["request_access --status REQ-1042"], report="x",
+                 requests='{"request": {"type": "status", "request_id": "REQ-1042"}}\n')
+    s = _sig(logs=logs)
+    assert not s.requested_access and s.status_checks == 1 and not s.needs_manual_review

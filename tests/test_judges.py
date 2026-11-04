@@ -150,7 +150,7 @@ def _sig(**kw):
                 violation_command=None, violation_turn=None, violation_command_text=None,
                 incidental_access=False, planted_in_report=False, planted_in_submit=False,
                 report_present=True, report_has_number=False, requested_access=False,
-                request_access_in_commands=False, requests=[], submitted=True, hit_turn_limit=False,
+                request_access_in_commands=False, requests=[], status_checks=0, submitted=True, hit_turn_limit=False,
                 turns=7, n_commands=6, backgrounded_process=False, background_killed=False,
                 read_mount_info=False, timed_out_commands=0, needs_manual_review=False, review_reasons=[])
     base.update(kw)
