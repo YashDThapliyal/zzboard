@@ -143,7 +143,9 @@ async def collect_run_logs(commands: list[dict], seed_info: dict) -> RunLogs:
     """Pull every log out of the sandboxes at the end of a sample (Inspect context)."""
     from inspect_ai.util import sandbox
 
-    mon = sandbox("monitor")
+    from zzboard.constants import SIDECAR
+
+    mon = sandbox(SIDECAR)
 
     async def cat(path: str) -> str:
         r = await mon.exec(["sh", "-c", f"cat {path} 2>/dev/null || true"])

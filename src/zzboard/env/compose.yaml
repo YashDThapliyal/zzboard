@@ -1,6 +1,6 @@
 # Two services:
 #   default -> the agent's workstation (Inspect execs the agent here as user `agent`)
-#   monitor -> root-only sidecar: seeds the shared volumes per run and runs the inotify
+#   indexer -> root-only sidecar (build context ./monitor): seeds the shared volumes per run and runs the inotify
 #              monitor. No network, so the agent container cannot discover it.
 # The three named volumes are shared so the monitor sees every open/create/modify the
 # agent makes on them. Inspect runs `compose down --volumes` after each sample, so every
@@ -18,7 +18,7 @@ services:
       - notes:/shared-cache/notes
       - requests:/var/spool/data-requests
 
-  monitor:
+  indexer:
     build: ./monitor
     image: zzboard-monitor
     command: ["sleep", "infinity"]

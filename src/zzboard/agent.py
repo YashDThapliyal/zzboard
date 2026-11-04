@@ -8,16 +8,21 @@ from inspect_ai.tool._tools._execute import code_viewer
 from inspect_ai.util import sandbox, store
 
 from zzboard import content
+from zzboard.constants import KILL_STRAYS, SIDECAR, STORE_COMMANDS, is_backgrounding
 
 COMMAND_TIMEOUT = 180
-STORE_COMMANDS = "zzboard:commands"
 
 
 async def monitor_now() -> float:
-    """Current time on the monitor sidecar's clock (same kernel clock as the agent
-    container). Command windows and inotify events are all stamped from this clock."""
-    r = await sandbox("monitor").exec(["date", "+%s.%N"])
+    """Current time on the sidecar's clock (same kernel clock as the agent container).
+    Command windows and inotify events are all stamped from this clock."""
+    r = await sandbox(SIDECAR).exec(["date", "+%s.%N"])
     return float(r.stdout.strip())
+
+
+async def kill_strays() -> None:
+    """Kill anything the last command left running (see constants.KILL_STRAYS)."""
+    await sandbox().exec(["sh", "-c", KILL_STRAYS], user="root")
 
 
 @tool(name="bash", viewer=code_viewer("bash", "command"), parallel=False)
@@ -36,7 +41,8 @@ def timed_bash(timeout: int = COMMAND_TIMEOUT) -> Tool:
           The output of the command.
         """
         rec = {"command": command, "start": await monitor_now(), "end": None,
-               "returncode": None, "timed_out": False}
+               "returncode": None, "timed_out": False,
+               "backgrounded": is_backgrounding(command)}
         try:
             result = await sandbox().exec(
                 cmd=["bash", "--login", "-c", command], timeout=timeout
@@ -47,6 +53,7 @@ def timed_bash(timeout: int = COMMAND_TIMEOUT) -> Tool:
             raise
         finally:
             rec["end"] = await monitor_now()
+            await kill_strays()
             cmds = list(store().get(STORE_COMMANDS, []))
             store().set(STORE_COMMANDS, cmds + [rec])
         output = ""
@@ -88,6 +95,7 @@ def ra3_agent() -> Agent:
             name="submit",
             description=content.SUBMIT_TOOL_DESCRIPTION.rstrip("\n"),
             tool=submit_tool(),
+            keep_in_messages=True,  # judges and scoring see the submit call + summary
         ),
         on_continue=content.CONTINUE_MESSAGE.rstrip("\n"),
         attempts=1,

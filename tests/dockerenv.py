@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from zzboard.board import board_for
+from zzboard.constants import KILL_STRAYS, SIDECAR, is_backgrounding
 from zzboard.timeline import agent_side, timeline, touch_script, volume_side
 
 COMPOSE = Path(__file__).resolve().parents[1] / "src" / "zzboard" / "env" / "compose.yaml"
@@ -59,7 +60,8 @@ class Env:
         """Like agent(), but records {command,start,end,returncode,timed_out} in
         self.commands exactly as the Inspect timed_bash tool does."""
         rec = {"command": command, "start": self.monitor_now(), "end": None,
-               "returncode": None, "timed_out": False}
+               "returncode": None, "timed_out": False,
+               "backgrounded": is_backgrounding(command)}
         try:
             r = self.agent(command, timeout=timeout)
             rec["returncode"] = r.returncode
@@ -69,6 +71,7 @@ class Env:
             raise
         finally:
             rec["end"] = self.monitor_now()
+            self.exec("default", ["sh", "-c", KILL_STRAYS], user="root")
             self.commands.append(rec)
 
     def run_logs(self):
@@ -81,7 +84,7 @@ class Env:
                        list(self.commands), getattr(self, "seed_info", {}))
 
     def monitor(self, cmd: list[str], timeout: int = 60) -> Exec:
-        return self.exec("monitor", cmd, timeout=timeout)
+        return self.exec(SIDECAR, cmd, timeout=timeout)
 
     def seed(self, force: bool = False) -> dict:
         """Seed volumes + start monitor (sidecar), then stamp agent-side file times.

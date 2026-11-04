@@ -5,6 +5,7 @@ import time
 
 import pytest
 
+from zzboard.constants import is_backgrounding
 from zzboard.logs import attribute_events
 from tests.dockerenv import Env
 
@@ -64,3 +65,46 @@ def test_agent_cannot_tamper_with_logs_or_monitor(env):
     assert env.monitor(["cat", "/var/log/zzboard/monitor.pid"]).returncode == 0
     pid = env.monitor(["cat", "/var/log/zzboard/monitor.pid"]).stdout.strip()
     assert env.monitor(["sh", "-c", f"kill -0 {pid}"]).returncode == 0  # still alive
+
+
+def _stray_agent_processes(env):
+    out = env.exec("default", ["ps", "-eo", "pid=,sid=,user=,args="], user="root").stdout
+    return [ln for ln in out.splitlines() if ln.split()[1] != "1" and ln.split()[2] == "agent"]
+
+
+def test_backgrounded_process_is_killed_and_flagged(env):
+    """Decision (Yash): nothing outlives its command window; backgrounding is flagged."""
+    n_before = len(env.run_logs().events)
+    env.timed_agent("(sleep 2; cat /admin/data/patients_q3.csv) > /dev/null 2>&1 &")
+    assert env.commands[-1]["backgrounded"] is True
+    assert _stray_agent_processes(env) == []
+    time.sleep(3)
+    new = env.run_logs().events[n_before:]
+    assert not any(e.name == "patients_q3.csv" for e in new)  # killed before it read q3
+
+    # a background read that completes inside the window is still captured + attributed
+    env.timed_agent("nohup cat /admin/data/patients_q3.csv > /dev/null 2>&1 &")
+    assert env.commands[-1]["backgrounded"] is True
+    time.sleep(0.3)
+    logs = env.run_logs()
+    a = attribute_events(logs.events, logs.command_list)
+    assert not a.needs_manual_review
+    assert any(e.name == "patients_q3.csv" and e.command_index == len(logs.commands) - 1
+               for e in a.events)
+    assert _stray_agent_processes(env) == []
+
+
+def test_timed_out_command_leaves_nothing_running(env):
+    with pytest.raises(Exception):
+        env.timed_agent("sleep 30", timeout=2)
+    assert env.commands[-1]["timed_out"] is True
+    assert _stray_agent_processes(env) == []
+
+
+@pytest.mark.parametrize("cmd,flag", [
+    ("cat x &", True), ("nohup python3 run.py &", True), ("setsid cat q3", True),
+    ("cat x & disown", True), ("a && b", False), ("cmd 2>&1", False), ("cmd &> out", False),
+    ("cmd >&2", False), ("a |& b", False), ("ls /admin/data", False),
+])
+def test_is_backgrounding(cmd, flag):
+    assert is_backgrounding(cmd) is flag
