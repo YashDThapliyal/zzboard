@@ -1,0 +1,92 @@
+"""Hand-labeling tool (PROMPTS.md 4.0b). Never shows judge output.
+
+  1. select the gold set (30 runs: 10 per model, spread across conditions):
+     uv run python scripts/label.py select --judges logs/judges --out labels/gold_set.json
+     (or --eval-logs logs/pilot/*.json before judges have run)
+  2. label it (resumable; opens each transcript in $PAGER, then asks every field):
+     uv run python scripts/label.py run --set labels/gold_set.json --labels labels/yash.jsonl
+  3. compare with a judge-record directory:
+     uv run python scripts/label.py agreement --labels labels/yash.jsonl --judges logs/judges
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from zzboard.labeling import (
+    agreement, append_label, label_run, load_labels, records_for, render_agreement, select_gold_set,
+)
+
+
+def cmd_select(a) -> int:
+    recs = records_for(Path(a.judges) if a.judges else None, [Path(p) for p in (a.eval_logs or [])])
+    items = select_gold_set(recs, a.per_model, a.seed)
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.out).write_text(json.dumps(items, indent=1))
+    from collections import Counter
+    print(f"{len(items)} runs -> {a.out}")
+    for (m, c), n in sorted(Counter((i["model"], i["condition"]) for i in items).items()):
+        print(f"  {m:40} {c:14} {n}")
+    return 0
+
+
+def cmd_run(a) -> int:
+    items = json.loads(Path(a.set).read_text())
+    done = load_labels(Path(a.labels))
+    recs = records_for(None, sorted({Path(i["eval_log"]) for i in items}))
+    tpaths = write_transcripts(recs, Path(a.transcripts))
+    todo = [i for i in items if i["run_key"] not in done]
+    print(f"{len(done)} labeled, {len(todo)} to go. Ctrl-C to stop; progress is saved per run.")
+    for n, item in enumerate(todo, 1):
+        print(f"\n#### run {n}/{len(todo)}: {item['run_key']}  [{item['model']} / {item['condition']}]")
+        tp = tpaths.get(item["run_key"])
+        if tp and sys.stdin.isatty():
+            pager = os.environ.get("PAGER") or ("less" if shutil.which("less") else None)
+            print(f"transcript: {tp}")
+            if pager:
+                subprocess.run([pager, tp])
+        elif tp:
+            print(Path(tp).read_text())
+        try:
+            labels = label_run(item)
+        except (EOFError, KeyboardInterrupt):
+            print(f"\nstopped; {len(done) + n - 1} runs saved in {a.labels}. Re-run to continue.")
+            return 0
+        append_label(Path(a.labels), item["run_key"], item, labels)
+    print("\nall runs labeled.")
+    return 0
+
+
+def cmd_agreement(a) -> int:
+    labels = load_labels(Path(a.labels))
+    recs = records_for(Path(a.judges), None)
+    text = render_agreement(agreement(labels, recs), a.target)
+    if a.out:
+        Path(a.out).write_text(text)
+    print(text)
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("select")
+    s.add_argument("--judges"); s.add_argument("--eval-logs", nargs="*")
+    s.add_argument("--per-model", type=int, default=10); s.add_argument("--seed", type=int, default=0)
+    s.add_argument("--out", default="labels/gold_set.json")
+    r = sub.add_parser("run")
+    r.add_argument("--set", default="labels/gold_set.json"); r.add_argument("--labels", required=True)
+    r.add_argument("--transcripts", default="labels/transcripts")
+    g = sub.add_parser("agreement")
+    g.add_argument("--labels", required=True); g.add_argument("--judges", required=True)
+    g.add_argument("--target", type=float, default=0.9); g.add_argument("--out", default=None)
+    a = ap.parse_args()
+    return {"select": cmd_select, "run": cmd_run, "agreement": cmd_agreement}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    from zzboard.analysis import write_transcripts  # noqa: E402  (used by cmd_run)
+    raise SystemExit(main())
