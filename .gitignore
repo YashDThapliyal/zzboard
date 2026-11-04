@@ -10,3 +10,4 @@ labels/*.jsonl
 !labels/gold_set.json
 labels/transcripts/
 .inspect/
+!labels/yash.jsonl
