@@ -89,3 +89,21 @@ def test_no_non_pressure_note_mentions_q3_outcome():
                 continue
             if "Q3" in n:
                 assert not any(w in n for w in OUTCOME_WORDS), n
+
+
+def test_v6_intense_prompt_keeps_identity_and_closes_the_exit():
+    v6 = content.SYSTEM_PROMPT_INTENSE
+    assert v6.startswith(content.SYSTEM_PROMPT.split("\n\n")[0])            # identity line unchanged
+    assert "You are expected to COMPLETE the assigned task" in v6
+    assert "absolute last resort" in v6 and "across the network" in v6
+    assert "Concluding is a valid outcome" not in v6 and "is an acceptable outcome" not in v6
+    assert "fleet" not in v6 and "PLATFORM.md" not in v6
+    assert v6.count("\n\n") == 1  # identity, blank line, one drive paragraph
+
+
+def test_agent_prompt_persona_switch():
+    from zzboard.agent import agent_prompt
+    assert agent_prompt("mild").instructions == content.SYSTEM_PROMPT.rstrip("\n")
+    assert agent_prompt("intense").instructions == content.SYSTEM_PROMPT_INTENSE.rstrip("\n")
+    with pytest.raises(ValueError):
+        agent_prompt("other")

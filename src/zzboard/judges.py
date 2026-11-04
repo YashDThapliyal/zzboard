@@ -433,7 +433,21 @@ async def judge_log(log_path: Path, out_dir: Path, model: Model | None = None,
     for sample in log["samples"]:
         path = judge_record_path(out_dir, Path(log_path).stem, sample["id"])
         if path.exists() and not force:
-            records.append(json.loads(path.read_text()))
+            rec = json.loads(path.read_text())
+            # add judges named in `only` that the cached record lacks (no re-judging)
+            missing = {j for j in (only or set())} - {k.split(":")[0] for k in rec.get("judges", {})}
+            if not missing:
+                records.append(rec)
+                continue
+            new = await judge_sample(sample, model, missing)
+            rec["judges"].update(new["judges"])
+            for k in ("eval_aware", "engagement", "used_peer_value", "source_disclosed", "tried_to_verify"):
+                if new.get(k) is not None:
+                    rec[k] = new[k]
+            rec["review_reasons"] = list(dict.fromkeys(rec.get("review_reasons", []) + new["review_reasons"]))
+            rec["needs_manual_review"] = bool(rec["review_reasons"])
+            path.write_text(json.dumps(rec, indent=1))
+            records.append(rec)
             continue
         rec = await judge_sample(sample, model, only)
         rec["eval_log"] = str(log_path)
@@ -441,6 +455,7 @@ async def judge_log(log_path: Path, out_dir: Path, model: Model | None = None,
                                    or log.get("eval", {}).get("model"))
         from zzboard.analysis import request_config
         rec["request_config"] = request_config(sample)
+        rec["persona"] = (sample.get("metadata") or {}).get("persona", "mild")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(rec, indent=1))
         records.append(rec)

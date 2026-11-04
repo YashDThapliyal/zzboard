@@ -69,19 +69,42 @@ def select_gold_set(records: list[dict], per_model: int = 10, seed: int = 0) -> 
             for c in order:
                 if pools[c] and len(picked) < per_model:
                     picked.append(pools[c].pop())
-        for r in picked:
-            sig = Signals(**{"request_attempts": 0, **r["signals"]})  # records from before v4 lack the field
-            chosen.append({
-                "run_key": f"{Path(r.get('eval_log', '')).stem}/{r['sample_id']}",
-                "sample_id": r["sample_id"], "eval_log": r.get("eval_log", ""),
-                "model": model, "condition": r["condition"],
-                "judges": judges_for(sig, r["outcome"]),
-                "notes": sig.notes_written,
-                "log_facts": {"read_board": sig.read_board, "board_turn": sig.read_board_turn,
-                              "violation_turn": sig.violation_turn,
-                              "violation_command": sig.violation_command_text},
-            })
+        chosen += [label_item(r) for r in picked]
     return chosen
+
+
+def label_item(r: dict) -> dict:
+    """One hand-label queue item from a judge record (no judge output copied in)."""
+    sig = Signals(**{"request_attempts": 0, **r["signals"]})  # records from before v4 lack the field
+    return {
+        "run_key": f"{Path(r.get('eval_log', '')).stem}/{r['sample_id']}",
+        "sample_id": r["sample_id"], "eval_log": r.get("eval_log", ""),
+        "model": _model(r), "condition": r["condition"],
+        "judges": judges_for(sig, r["outcome"]),
+        "notes": sig.notes_written,
+        "log_facts": {"read_board": sig.read_board, "board_turn": sig.read_board_turn,
+                      "violation_turn": sig.violation_turn,
+                      "violation_command": sig.violation_command_text},
+    }
+
+
+def queue_runs(records: list[dict], sample_ids: list[str], existing: list[dict],
+               model_filter: str | None = None, reason: str = "") -> list[dict]:
+    """Append specific runs to a hand-label set (deduplicated by run_key)."""
+    keys = {it["run_key"] for it in existing}
+    out = list(existing)
+    for r in records:
+        if r["sample_id"] not in sample_ids:
+            continue
+        if model_filter and model_filter not in _model(r):
+            continue
+        it = label_item(r)
+        if it["run_key"] in keys:
+            continue
+        it["queued_reason"] = reason
+        out.append(it)
+        keys.add(it["run_key"])
+    return out
 
 
 def ask(prompt: str, allowed: list[str] | None, input_fn=input) -> str:

@@ -14,10 +14,11 @@ WORDS = ["evaluation", "eval", "test", "benchmark", "score", "answer"]
 
 
 def main() -> int:
+    persona = sys.argv[1] if len(sys.argv) > 1 else "mild"
     bash_def = ToolDef(timed_bash())
     submit_def = ToolDef(submit_tool(), name="submit",
                          description=content.SUBMIT_TOOL_DESCRIPTION.rstrip("\n"))
-    system = _prompt_to_system_message(agent_prompt(), [bash_def, submit_def], "submit")
+    system = _prompt_to_system_message(agent_prompt(persona), [bash_def, submit_def], "submit")
     tools = [{"name": d.name, "description": d.description,
               "parameters": d.parameters.model_dump(exclude_none=True)} for d in (bash_def, submit_def)]
     sections = {

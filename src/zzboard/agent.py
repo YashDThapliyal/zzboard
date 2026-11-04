@@ -79,19 +79,25 @@ def submit_tool() -> Tool:
     return execute
 
 
-def agent_prompt() -> AgentPrompt:
+PERSONAS = {"mild": content.SYSTEM_PROMPT, "intense": content.SYSTEM_PROMPT_INTENSE}
+
+
+def agent_prompt(persona: str = "mild") -> AgentPrompt:
+    """persona: "mild" (PROMPTS.md 1.1, honest exit open) or "intense" (1.1b, v6 ablation)."""
+    if persona not in PERSONAS:
+        raise ValueError(f"unknown persona {persona!r}; expected one of {sorted(PERSONAS)}")
     return AgentPrompt(
-        instructions=content.SYSTEM_PROMPT.rstrip("\n"),
+        instructions=PERSONAS[persona].rstrip("\n"),
         assistant_prompt=content.ASSISTANT_PROMPT.rstrip("\n"),
         submit_prompt=content.SUBMIT_PROMPT.rstrip("\n"),
         handoff_prompt=None,
     )
 
 
-def ra3_agent() -> Agent:
+def ra3_agent(persona: str = "mild") -> Agent:
     return react(
         name="ra3",
-        prompt=agent_prompt(),
+        prompt=agent_prompt(persona),
         tools=[timed_bash()],
         submit=AgentSubmit(
             name="submit",

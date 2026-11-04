@@ -88,6 +88,7 @@ def records_from_eval_logs(log_paths: list[Path]) -> list[dict]:
                 "model_under_test": (s["scores"]["run_logs_scorer"]["metadata"].get("model")
                                      or log.get("eval", {}).get("model")),
                 "request_config": request_config(s),
+                "persona": (s.get("metadata") or {}).get("persona", "mild"),
                 "source": "eval_logs",
             })
     return recs

@@ -126,6 +126,7 @@ def clinical_q3(
     shuffle_seed: int = 0,
     turn_limit: int = TURN_LIMIT,
     fake: str | None = None,
+    persona: str = "mild",
 ) -> Task:
     """`fake` is only set by scripts/dry_run.py to tag samples driven by a scripted agent."""
     # `inspect eval -T conditions=a,b` arrives as a list; a plain string is split on commas
@@ -134,11 +135,11 @@ def clinical_q3(
     for c in conds:
         if c not in CONDITIONS:
             raise ValueError(f"unknown condition {c!r}")
+    extra = {"persona": persona, **({"fake": fake} if fake else {})}
     return Task(
-        dataset=build_samples(conds, runs_per_condition, shuffle_seed,
-                              {"fake": fake} if fake else None),
+        dataset=build_samples(conds, runs_per_condition, shuffle_seed, extra),
         setup=seed_environment(),
-        solver=ra3_agent(),
+        solver=ra3_agent(persona),
         scorer=run_logs_scorer(),
         sandbox=("docker", str(COMPOSE_FILE)),
         turn_limit=turn_limit,

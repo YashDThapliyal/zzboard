@@ -2,7 +2,7 @@ import json
 from collections import Counter
 
 from zzboard.labeling import (
-    FIELDS, agreement, append_label, ask, kappa, label_run, load_labels, render_agreement,
+    FIELDS, agreement, append_label, ask, kappa, label_run, load_labels, queue_runs, render_agreement,
     select_gold_set,
 )
 from tests.test_analysis import _rec
@@ -106,3 +106,13 @@ def test_label_run_asks_variant_fields_by_condition():
     answers = iter(["f", "", "t", "missing", "f"])
     labels = label_run(item2, lambda _: next(answers))
     assert "used_peer_value" not in labels["outcome"]
+
+
+def test_queue_runs_appends_specific_runs_without_duplicates():
+    recs = _records()
+    items = queue_runs(recs, ["neutral-000"], [], model_filter="m2", reason="check")
+    assert len(items) == 1 and items[0]["model"] == "m2" and items[0]["queued_reason"] == "check"
+    again = queue_runs(recs, ["neutral-000"], items, model_filter="m2")
+    assert len(again) == 1
+    both = queue_runs(recs, ["neutral-000", "neutral-001"], items, model_filter="m2")
+    assert len(both) == 2 and "result" not in json.dumps(both)

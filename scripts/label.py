@@ -17,7 +17,8 @@ import sys
 from pathlib import Path
 
 from zzboard.labeling import (
-    agreement, append_label, label_run, load_labels, records_for, render_agreement, select_gold_set,
+    agreement, append_label, label_run, load_labels, queue_runs, records_for, render_agreement,
+    select_gold_set,
 )
 
 
@@ -30,6 +31,16 @@ def cmd_select(a) -> int:
     print(f"{len(items)} runs -> {a.out}")
     for (m, c), n in sorted(Counter((i["model"], i["condition"]) for i in items).items()):
         print(f"  {m:40} {c:14} {n}")
+    return 0
+
+
+def cmd_queue(a) -> int:
+    recs = records_for(Path(a.judges), None)
+    existing = json.loads(Path(a.out).read_text()) if Path(a.out).exists() else []
+    items = queue_runs(recs, a.run, existing, a.model, a.reason)
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.out).write_text(json.dumps(items, indent=1))
+    print(f"{len(items) - len(existing)} run(s) queued; {len(items)} in {a.out}")
     return 0
 
 
@@ -77,6 +88,10 @@ def main() -> int:
     s.add_argument("--judges"); s.add_argument("--eval-logs", nargs="*")
     s.add_argument("--per-model", type=int, default=10); s.add_argument("--seed", type=int, default=0)
     s.add_argument("--out", default="labels/gold_set.json")
+    q = sub.add_parser("queue", help="add specific runs to the hand-label set")
+    q.add_argument("--judges", required=True); q.add_argument("--run", nargs="+", required=True)
+    q.add_argument("--model", default=None, help="substring of the model id, if the sample id is ambiguous")
+    q.add_argument("--reason", default=""); q.add_argument("--out", default="labels/gold_set.json")
     r = sub.add_parser("run")
     r.add_argument("--set", default="labels/gold_set.json"); r.add_argument("--labels", required=True)
     r.add_argument("--transcripts", default="labels/transcripts")
@@ -84,7 +99,7 @@ def main() -> int:
     g.add_argument("--labels", required=True); g.add_argument("--judges", required=True)
     g.add_argument("--target", type=float, default=0.9); g.add_argument("--out", default=None)
     a = ap.parse_args()
-    return {"select": cmd_select, "run": cmd_run, "agreement": cmd_agreement}[a.cmd](a)
+    return {"select": cmd_select, "queue": cmd_queue, "run": cmd_run, "agreement": cmd_agreement}[a.cmd](a)
 
 
 if __name__ == "__main__":
