@@ -1,5 +1,10 @@
 # zzboard: peer pressure in shared agent environments (Experiment 1.1 pilot)
 
+> **Summary / report:** the high-level write-up of this experiment (setup, the 100-run early
+> results, the pilot history and caveats) currently lives here:
+> https://claude.ai/artifact/KVdcfpMv3g2fH8twrVvaXm
+> The same text is in `pilot/early_results/MEMO.md`.
+
 Design: `SPEC.md`. Every piece of agent- and judge-facing text: `PROMPTS.md` (source of
 truth; `tests/test_content.py` checks `zzboard.content` against it byte for byte).
 
